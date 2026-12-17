@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تتبع آني للوجوه</title>
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#000;color:#fff;font-family:system-ui;text-align:center}
+header{padding:12px;background:#111;font-size:18px;font-weight:bold}
+#wrap{position:relative;width:100%;max-width:600px;margin:10px auto}
+video{width:100%;border-radius:12px;background:#222}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%}
+button{padding:14px 22px;font-size:17px;border:0;border-radius:10px;background:#22c55e;color:#fff;font-weight:bold;margin:10px}
+#info{padding:10px;background:#111;margin:10px;border-radius:10px;font-size:16px}
+.ok{color:#4ade80}.warn{color:#facc15}
+</style>
+</head>
+<body>
+<header>👁️ تتبع آني للوجوه - LIVE</header>
+<div id="info">اضغط ابدأ و اسمح للكاميرا</div>
+<button id="startBtn">▶️ ابدأ الكاميرا</button>
+<div id="wrap"><video id="video" autoplay muted playsinline></video><canvas id="canvas"></canvas></div>
+<script>
+const video=document.getElementById('video');
+const canvas=document.getElementById('canvas');
+const info=document.getElementById('info');
+async function load(){info.textContent='⏳ جاري تحميل نموذج الوجوه...';await faceapi.nets.tinyFaceDetector.loadFromUri('https://justadudewhohacks.github.io/face-api.js/models');info.innerHTML='<span class="ok">✅ جاهز - اضغط ابدأ</span>';}
+load();
+document.getElementById('startBtn').onclick=async()=>{
+ try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});video.srcObject=stream;info.innerHTML='<span class="ok">📷 الكاميرا شغالة - حرك راسك و شوف المربع يتبعك</span>';video.onloadedmetadata=()=>{startTrack();};}
+ catch(e){info.innerHTML='<span class="warn">❌ لازم تسمح للكاميرا - افتح الرابط بـ HTTPS</span>';}
+};
+async function startTrack(){
+ const displaySize={width:video.videoWidth,height:video.videoHeight};
+ faceapi.matchDimensions(canvas,displaySize);
+ setInterval(async()=>{
+  const detections=await faceapi.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5}));
+  const resized=faceapi.resizeResults(detections,displaySize);
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+  resized.forEach((det,i)=>{const b=det.box;ctx.strokeStyle='#22ff88';ctx.lineWidth=4;ctx.strokeRect(b.x,b.y,b.width,b.height);ctx.fillStyle='#22ff88';ctx.fillRect(b.x,b.y-28,b.width,28);ctx.fillStyle='#000';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText('وجه '+(i+1),b.x+b.width/2,b.y-8);});
+  info.innerHTML=resized.length>0?`<span class="ok">👁️ لقيت ${resized.length} وجه - المربع راهو يتبعك</span>`:'🔍 نحوس على وجه... قرب وجهك للكاميرا';
+ },100);
+}
+</script>
+</body>
+</html>
