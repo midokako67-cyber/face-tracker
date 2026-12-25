@@ -2,45 +2,49 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>تتبع آني للوجوه</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087f83">
+<title>عين الذكية | Smart Eye</title>
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui;text-align:center}
-header{padding:12px;background:#111;font-size:18px;font-weight:bold}
-#wrap{position:relative;width:100%;max-width:600px;margin:10px auto}
-video{width:100%;border-radius:12px;background:#222;transform:scaleX(-1)}
-canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
-button{padding:13px 18px;font-size:16px;border:0;border-radius:10px;background:#22c55e;color:#fff;font-weight:bold;margin:6px}
-button.alt{background:#2563eb}button.stop{background:#dc2626}
-#info{padding:10px;background:#111;margin:10px;border-radius:10px}
-.ok{color:#4ade80}.warn{color:#facc15}
+*{box-sizing:border-box}body{margin:0;background:#eef7f7;color:#183b40;font-family:system-ui,Arial}
+header{background:linear-gradient(135deg,#087f83,#07545e);color:#fff;text-align:center;padding:22px 12px}
+header h1{margin:0 0 6px;font-size:28px}header p{margin:0;opacity:.9}
+main{max-width:650px;margin:16px auto;padding:0 12px}
+.panel{background:#fff;padding:16px;border-radius:16px;box-shadow:0 4px 18px #0001}
+.videoBox{position:relative;background:#101a1c;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+canvas{pointer-events:none}
+button{border:0;border-radius:10px;background:#087f83;color:#fff;padding:13px;margin:5px 0;width:100%;font-size:16px;font-weight:bold}
+button:disabled{opacity:.5}.danger{background:#c0392b}.secondary{background:#2563eb}
+#faceCount,#msg{text-align:center;font-weight:bold;color:#087f83}
+.consent{display:block;background:#edf8f4;padding:12px;margin:12px 0;border-radius:10px;line-height:1.7}
+#photo{width:100%;border-radius:12px;margin-top:10px;display:none}
+a#download{display:none;text-align:center;background:#16a34a;color:#fff;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:8px}
 </style>
 </head>
 <body>
-<header>👁️ تتبع آني للوجوه - LIVE</header>
-<div id="info">⏳ جاري تحميل النماذج...</div>
-<button id="startBtn" disabled>▶️ ابدأ الكاميرا</button>
-<button id="switchBtn" class="alt">🔄 بدل الكاميرا</button>
-<button id="stopBtn" class="stop">⏹️ وقف</button>
-<div id="wrap"><video id="video" autoplay muted playsinline></video><canvas id="canvas"></canvas></div>
-
+<header><h1>👁️ عين الذكية</h1><p>Smart Eye – نظام الكاميرا الذكي</p></header>
+<main><section class="panel">
+<p id="msg">⏳ جاري تحميل نموذج الوجوه...</p>
+<div class="videoBox"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas></div>
+<p id="faceCount">عدد الوجوه: 0</p>
+<button id="startBtn" disabled>📷 تشغيل الكاميرا</button>
+<button id="switchBtn" class="secondary">🔄 تبديل الكاميرا</button>
+<button id="stopBtn" class="danger">⏹️ إيقاف الكاميرا</button>
+<label class="consent"><input type="checkbox" id="consent"> أؤكد أن الأشخاص الظاهرين وافقوا على التقاط الصورة.</label>
+<button id="captureBtn">📸 التقاط الصورة</button>
+<img id="photo">
+<a id="download" download="smart-eye.jpg">⬇️ حفظ الصورة</a>
+</section></main>
 <script>
-const video=document.getElementById('video'),canvas=document.getElementById('canvas'),info=document.getElementById('info');
-const MODEL='https://justadudewhohacks.github.io/face-api.js/models';
+const video=document.getElementById('video'),canvas=document.getElementById('overlay');
+const msg=document.getElementById('msg'),faceCount=document.getElementById('faceCount');
 let stream=null,timer=null,facing='user',busy=false;
 
-async function load(){
-  await Promise.all([
-    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL),
-    faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL),
-    faceapi.nets.faceExpressionNet.loadFromUri(MODEL),
-    faceapi.nets.ageGenderNet.loadFromUri(MODEL)
-  ]);
-  info.innerHTML='<span class="ok">✅ جاهز - اضغط ابدأ</span>';
-  document.getElementById('startBtn').disabled=false;
-}
-load().catch(()=>info.innerHTML='<span class="warn">❌ ما تحملوش النماذج، شوف الانترنت</span>');
+faceapi.nets.tinyFaceDetector.loadFromUri('https://justadudewhohacks.github.io/face-api.js/models')
+.then(()=>{msg.textContent='✅ جاهز - اضغط تشغيل الكاميرا';document.getElementById('startBtn').disabled=false;})
+.catch(()=>msg.textContent='❌ ما تحملش النموذج، شوف الانترنت');
 
 async function start(){
   stop(false);
@@ -49,44 +53,43 @@ async function start(){
     video.srcObject=stream;
     video.onloadedmetadata=()=>{
       canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-      info.innerHTML='<span class="ok">📷 الكاميرا شغالة</span>';
+      msg.textContent='📷 الكاميرا شغالة';
       timer=setInterval(track,120);
     };
-  }catch(e){info.innerHTML='<span class="warn">❌ لازم تسمح للكاميرا وتفتح بـ HTTPS</span>';}
+  }catch(e){msg.textContent='❌ لازم تسمح للكاميرا وتفتح بـ HTTPS';}
 }
-
 async function track(){
   if(busy||video.readyState<2)return;busy=true;
   const size={width:video.videoWidth,height:video.videoHeight};
-  const dets=await faceapi.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5}))
-    .withFaceLandmarks(true).withFaceExpressions().withAgeAndGender();
+  const dets=await faceapi.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5}));
   const resized=faceapi.resizeResults(dets,size);
   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
-
-  resized.forEach((d,i)=>{
-    const b=d.detection.box;
-    const expr=Object.entries(d.expressions).sort((a,b)=>b[1]-a[1])[0][0];
-    const names={happy:'😀 فرحان',sad:'😢 حزين',angry:'😠 غاضب',surprised:'😲 متفاجئ',neutral:'😐 عادي',fearful:'😨 خايف',disgusted:'🤢 مقزز'};
-    ctx.strokeStyle='#22ff88';ctx.lineWidth=4;ctx.strokeRect(b.x,b.y,b.width,b.height);
-    ctx.fillStyle='#22ff88';ctx.fillRect(b.x,b.y-30,b.width,30);
-    ctx.fillStyle='#000';ctx.font='bold 15px system-ui';ctx.textAlign='center';
-    ctx.fillText(`وجه ${i+1} | ${Math.round(d.age)} سنة | ${d.gender==='male'?'رجل':'مرأة'} | ${names[expr]||expr}`,b.x+b.width/2,b.y-9);
-    d.landmarks.positions.forEach(p=>{ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(p.x,p.y,2,0,7);ctx.fill();});
-  });
-
-  info.innerHTML=resized.length?`<span class="ok">👁️ لقيت ${resized.length} وجه</span>`:'🔍 نحوس على وجه... قرب وجهك';
+  resized.forEach((d,i)=>{const b=d.box;ctx.strokeStyle='#22ff88';ctx.lineWidth=4;ctx.strokeRect(b.x,b.y,b.width,b.height);
+    ctx.fillStyle='#22ff88';ctx.fillRect(b.x,b.y-28,b.width,28);ctx.fillStyle='#000';
+    ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText('وجه '+(i+1),b.x+b.width/2,b.y-8);});
+  faceCount.textContent='عدد الوجوه: '+resized.length;
   busy=false;
 }
-
-function stop(msg=true){
+function stop(show=true){
   if(timer)clearInterval(timer);timer=null;
   if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
   canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
-  if(msg)info.textContent='⏹️ وقفت الكاميرا';
+  faceCount.textContent='عدد الوجوه: 0';
+  if(show)msg.textContent='⏹️ وقفت الكاميرا';
 }
 document.getElementById('startBtn').onclick=start;
 document.getElementById('stopBtn').onclick=()=>stop();
 document.getElementById('switchBtn').onclick=()=>{facing=facing==='user'?'environment':'user';start();};
+document.getElementById('captureBtn').onclick=()=>{
+  if(!document.getElementById('consent').checked){msg.textContent='⚠️ علم على الموافقة أولا';return;}
+  if(!stream){msg.textContent='⚠️ شغل الكاميرا أولا';return;}
+  const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;
+  const x=c.getContext('2d');x.drawImage(video,0,0);x.drawImage(canvas,0,0);
+  const url=c.toDataURL('image/jpeg',0.92);
+  const img=document.getElementById('photo');img.src=url;img.style.display='block';
+  const a=document.getElementById('download');a.href=url;a.style.display='block';
+  msg.textContent='✅ تصورت، اضغط حفظ الصورة';
+};
 </script>
 </body>
 </html>
